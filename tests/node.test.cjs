@@ -334,6 +334,63 @@ test("task completion preserves layer metadata and terminal errors", async () =>
   assert.deepEqual(unchanged[0].json, raw);
 });
 
+test("unfinished previews stay pending and completed records require an image", () => {
+  const pending = taskResult({
+    id: "a",
+    finished_at: null,
+    response: {
+      success: true,
+      data: [{ image_url: "https://example.com/preview.png" }],
+    },
+  });
+  assert.equal(pending.status, "processing");
+  assert.equal(pending.data, null);
+  const noImage = taskResult({
+    id: "a",
+    finished_at: 1,
+    response: {
+      success: true,
+      data: [{ audio_url: "https://example.com/a.mp3" }],
+    },
+  });
+  assert.equal(noImage.status, "failed");
+  assert.equal(noImage.error.code, "missing_image");
+  const nested = taskResult({
+    id: "a",
+    finished_at: 1,
+    response: {
+      success: true,
+      data: [{ metadata: { image_url: "https://example.com/thumbnail.png" } }],
+    },
+  });
+  assert.equal(nested.status, "failed");
+  const base64 = taskResult({
+    id: "a",
+    finished_at: 1,
+    response: { success: true, data: [{ b64_json: "abc", z_index: 2 }] },
+  });
+  assert.equal(base64.status, "succeeded");
+  assert.equal(base64.data[0].z_index, 2);
+});
+
+test("task lookup rejects wrong outer, inner and duplicate batch identities", async () => {
+  for (const [parameters, response] of [
+    [{ operation: "get", taskId: "requested" }, { id: "other" }],
+    [
+      { operation: "get", taskId: "requested" },
+      { id: "requested", response: { task_id: "other" } },
+    ],
+    [
+      { operation: "getMany", taskIds: "a,b" },
+      { items: [{ id: "a" }, { id: "a" }] },
+    ],
+  ]) {
+    const ctx = context({ resource: "task", ...parameters }, [response]);
+    await assert.rejects(node.execute.call(ctx), /different|duplicate/i);
+    assert.equal(ctx.calls.length, 1);
+  }
+});
+
 test("v1.1 offers size and response format as Options with v1 request parity", async () => {
   const { NodeHelpers } = require("n8n-workflow");
   const description = node.description;

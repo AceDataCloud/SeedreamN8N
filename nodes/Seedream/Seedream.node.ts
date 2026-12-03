@@ -12,6 +12,7 @@ import {
   output,
   request,
   requiredText,
+  sameTaskId,
   submissionResult,
   taskIds,
   taskResult,
@@ -49,20 +50,22 @@ export class Seedream implements INodeType {
         ) as boolean;
         if (resource === "task") {
           let body: IDataObject;
-          if (operation === "get")
+          let requestedIds: string[];
+          if (operation === "get") {
+            requestedIds = [
+              requiredText(this.getNodeParameter("taskId", index), "Task ID"),
+            ];
             body = {
               action: "retrieve",
-              id: requiredText(
-                this.getNodeParameter("taskId", index),
-                "Task ID",
-              ),
+              id: requestedIds[0],
             };
-          else if (operation === "getMany")
+          } else if (operation === "getMany") {
+            requestedIds = taskIds(this.getNodeParameter("taskIds", index));
             body = {
               action: "retrieve_batch",
-              ids: taskIds(this.getNodeParameter("taskIds", index)),
+              ids: requestedIds,
             };
-          else
+          } else
             throw new NodeOperationError(
               this.getNode(),
               "Select a supported task operation",
@@ -80,11 +83,37 @@ export class Seedream implements INodeType {
               "The service returned an unexpected task list",
             );
           const valid = records.map((record) => object(record));
-          if (valid.some((record) => !record.id && !record.task_id))
+          if (
+            valid.some((record) => {
+              const id = record.id ?? record.task_id;
+              return typeof id !== "string" || !id.trim();
+            })
+          )
             throw new NodeOperationError(
               this.getNode(),
               "The task was not found. Check the task ID and API credential",
             );
+          const seen = new Set<string>();
+          for (const record of valid) {
+            const id = (record.id ?? record.task_id) as string;
+            const resultId = object(record.response).task_id;
+            if (
+              !requestedIds.some((requested) => sameTaskId(requested, id)) ||
+              (resultId != null &&
+                (typeof resultId !== "string" || !sameTaskId(id, resultId)))
+            )
+              throw new NodeOperationError(
+                this.getNode(),
+                "The service returned a different task ID",
+              );
+            const key = id.toLowerCase();
+            if (seen.has(key))
+              throw new NodeOperationError(
+                this.getNode(),
+                "The service returned a duplicate task ID",
+              );
+            seen.add(key);
+          }
           result.push(
             ...output(
               this,

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- Keep unfinished image tasks pending, reject mismatched or duplicate task IDs, and report completed results without an image as failed.
+
 ## 0.1.4
 
 - Clarify how to create the first API key from the General application card.

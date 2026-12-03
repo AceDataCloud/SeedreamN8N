@@ -49,7 +49,7 @@ Seedream models: `doubao-seedream-5-0-pro-260628`, `doubao-seedream-5-0-lite-260
 - Transparent editing requires one PNG input with an alpha channel and PNG output. The API validates the actual image.
 - Output format selection is available on Pro/Lite. Web search is Lite-only. Fast prompt optimization is available on Pro/4.0; Lite/4.5 support standard only.
 
-This node uses asynchronous JSON responses and does not expose streaming. HTTP(S) image URLs and supported image data URIs can be supplied, one per line. Typical completed image URLs are in `data[].image_url`; partial image-set errors remain on their output entries.
+This node uses asynchronous JSON responses and does not expose streaming. HTTP(S) image URLs and supported image data URIs can be supplied, one per line. Typical completed image URLs are in `data[].image_url`; `b64_json` and layer metadata are preserved, and partial image-set errors remain on their output entries. Unfinished previews stay processing; a completed task without an image is reported as failed. Returned task IDs must match the requested IDs.
 
 Additional examples: [editing](examples/edit-image.json), [image sets](examples/image-set.json), [layer decomposition](examples/decompose-layers.json).
 

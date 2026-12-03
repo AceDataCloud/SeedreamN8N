@@ -101,32 +101,90 @@ export function callback(options: IDataObject, body: IDataObject): void {
     body.callback_url = url;
   }
 }
+export function sameTaskId(left: string, right: string): boolean {
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  return uuid.test(left) && uuid.test(right)
+    ? left.toLowerCase() === right.toLowerCase()
+    : left === right;
+}
+function hasImage(value: unknown): boolean {
+  const items = Array.isArray(value) ? value : [];
+  return items.some((entry) => {
+    const item = object(entry);
+    if (typeof item.image_url === "string") {
+      try {
+        const url = new URL(item.image_url);
+        if (
+          ["https:", "http:"].includes(url.protocol) &&
+          url.hostname &&
+          !url.username &&
+          !url.password
+        )
+          return true;
+      } catch {
+        /* Not a usable image URL. */
+      }
+    }
+    return typeof item.b64_json === "string" && !!item.b64_json.trim();
+  });
+}
 export function taskResult(record: IDataObject): IDataObject {
   const response = object(record.response);
-  const state = String(record.state ?? record.status ?? "").toLowerCase();
+  const states = [record.state, record.status, response.state, response.status]
+    .filter(
+      (state): state is string => typeof state === "string" && state.length > 0,
+    )
+    .map((state) => state.toLowerCase());
+  const active = states.some((state) =>
+    [
+      "pending",
+      "queued",
+      "running",
+      "processing",
+      "in_progress",
+      "submitted",
+    ].includes(state),
+  );
+  const error = response.error ?? record.error;
+  const hasError =
+    error !== null && typeof error === "object"
+      ? Object.keys(error).length > 0
+      : Boolean(error);
   const failed =
     response.success === false ||
     record.success === false ||
-    Boolean(response.error) ||
-    Boolean(record.error) ||
-    ["failed", "error", "cancelled", "canceled"].includes(state);
-  const data =
-    response.data ??
-    (typeof response.audio_url === "string"
-      ? { audio_url: response.audio_url }
-      : null);
-  const complete =
-    !failed &&
-    (response.success === true ||
-      ["succeeded", "success", "completed", "complete"].includes(state) ||
-      (Boolean(record.finished_at) && data !== null));
+    hasError ||
+    states.some((state) =>
+      ["failed", "error", "cancelled", "canceled"].includes(state),
+    );
+  const data = response.data ?? null;
+  const hasFinishedAt =
+    typeof record.finished_at === "number" &&
+    Number.isFinite(record.finished_at) &&
+    record.finished_at > 0;
+  const imagePresent = hasImage(data);
+  const successSignal =
+    response.success === true ||
+    states.some((state) =>
+      ["succeeded", "success", "completed", "complete"].includes(state),
+    ) ||
+    imagePresent;
+  const terminal = hasFinishedAt && !failed && !active && successSignal;
+  const missingImage = terminal && !imagePresent;
+  const complete = terminal && !missingImage;
   return {
     taskId: record.id ?? record.task_id ?? "",
-    status: failed ? "failed" : complete ? "succeeded" : "processing",
-    finished: failed || complete,
-    successful: failed ? false : complete ? true : null,
-    data,
-    error: response.error ?? record.error ?? null,
+    status:
+      failed || missingImage ? "failed" : complete ? "succeeded" : "processing",
+    finished: failed || missingImage || complete,
+    successful: failed || missingImage ? false : complete ? true : null,
+    data: complete ? data : null,
+    error: missingImage
+      ? {
+          code: "missing_image",
+          message: "The completed task did not return an image.",
+        }
+      : (response.error ?? record.error ?? null),
     traceId: record.trace_id ?? response.trace_id ?? null,
     cost: response.cost ?? null,
   };

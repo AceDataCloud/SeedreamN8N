@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6
+
+- Add Seedream 5.5 and 5.0 Flash generation, editing and layer decomposition, including 5.5 layer count and text recognition.
+- Preserve task usage and tools, and report missing or duplicate IDs in batch lookups.
+
 ## 0.1.5
 
 - Keep unfinished image tasks pending, reject mismatched or duplicate task IDs, and report completed results without an image as failed.

@@ -93,7 +93,7 @@ export class Seedream implements INodeType {
               this.getNode(),
               "The task was not found. Check the task ID and API credential",
             );
-          const seen = new Set<string>();
+          const seen: string[] = [];
           for (const record of valid) {
             const id = (record.id ?? record.task_id) as string;
             const resultId = object(record.response).task_id;
@@ -106,14 +106,22 @@ export class Seedream implements INodeType {
                 this.getNode(),
                 "The service returned a different task ID",
               );
-            const key = id.toLowerCase();
-            if (seen.has(key))
+            if (seen.some((previous) => sameTaskId(previous, id)))
               throw new NodeOperationError(
                 this.getNode(),
                 "The service returned a duplicate task ID",
               );
-            seen.add(key);
+            seen.push(id);
           }
+          if (
+            requestedIds.some(
+              (requested) => !seen.some((id) => sameTaskId(requested, id)),
+            )
+          )
+            throw new NodeOperationError(
+              this.getNode(),
+              "One or more requested tasks were not found. Check the task IDs and API credential",
+            );
           result.push(
             ...output(
               this,

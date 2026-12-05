@@ -168,6 +168,8 @@ test("example polling is bounded and cannot resubmit generation", () => {
 });
 
 const { PRO, LITE, V45, V40 } = require("../dist/nodes/Seedream/request.js");
+const V55 = "doubao-seedream-5-5-261028";
+const FLASH = "doubao-seedream-5-0-flash-260915";
 test("image editing sends every full reference without adding legacy action fields", async () => {
   const body = await submitted({
     operation: "edit",
@@ -433,4 +435,254 @@ test("v1.1 offers size and response format as Options with v1 request parity", a
   assert.equal(current.calls[0].body.response_format, selected.responseFormat);
   assert.equal(defaults.calls[0].body.size, size);
   assert.equal(defaults.calls[0].body.response_format, responseFormat);
+});
+
+test("the six published models are selectable for generation and the three layer models for decomposition", () => {
+  const { NodeHelpers } = require("n8n-workflow");
+  const description = node.description;
+  for (const typeVersion of [1, 1.1]) {
+    for (const [operation, expected] of [
+      ["generate", [PRO, LITE, V45, V40, V55, FLASH]],
+      ["edit", [PRO, LITE, V45, V40, V55, FLASH]],
+      ["decompose", [PRO, V55, FLASH]],
+    ]) {
+      const input = { resource: "image", operation };
+      const model = description.properties.find(
+        (prop) =>
+          prop.name === "model" &&
+          NodeHelpers.displayParameter(
+            input,
+            prop,
+            { typeVersion },
+            description,
+          ),
+      );
+      assert.deepEqual(
+        new Set(model.options.map((option) => option.value)),
+        new Set(expected),
+      );
+    }
+  }
+});
+
+test("5.5 and Flash generate and edit with explicit model IDs and valid references", async () => {
+  for (const model of [V55, FLASH]) {
+    const generated = await submitted({ model, size: "1.5K" });
+    assert.equal(generated.model, model);
+    assert.equal(generated.size, "1.5K");
+    assert.equal(generated.async, true);
+    const edited = await submitted({
+      model,
+      operation: "edit",
+      imageUrls: "https://example.com/a.png",
+      options: { outputFormat: "png", optimizePrompt: "standard" },
+    });
+    assert.deepEqual(edited.image, ["https://example.com/a.png"]);
+    assert.equal(edited.output_format, "png");
+    assert.deepEqual(edited.optimize_prompt_options, { mode: "standard" });
+    for (const bad of [
+      { model, size: "4K" },
+      { model, sequential: true },
+      { model, options: { webSearch: true } },
+      { model, options: { optimizePrompt: "fast" } },
+      {
+        model,
+        operation: "edit",
+        imageUrls: Array(11).fill("https://example.com/a.png").join("\n"),
+      },
+    ])
+      await invalid(bad);
+  }
+});
+
+test("5.5 decomposition sends optional layer count and text recognition only when selected", async () => {
+  const base = {
+    operation: "decompose",
+    model: V55,
+    prompt: "",
+    imageUrls: "https://example.com/a.png",
+    size: "auto",
+  };
+  const body = await submitted({
+    ...base,
+    layerOptions: { maxImages: 100, textRecognition: true },
+  });
+  assert.equal(body.layer_decomposition, true);
+  assert.equal(body.response_format, "url");
+  assert.equal("prompt" in body, false);
+  assert.deepEqual(body.layer_decomposition_options, {
+    max_images: 100,
+    text_recognition: true,
+  });
+  for (const forbidden of [
+    "sequential_image_generation",
+    "stream",
+    "tools",
+    "background",
+  ])
+    assert.equal(forbidden in body, false);
+  assert.equal("layer_decomposition_options" in (await submitted(base)), false);
+  for (const layerOptions of [
+    { maxImages: 1 },
+    { maxImages: 101 },
+    { maxImages: 2.5 },
+    { textRecognition: "true" },
+  ])
+    await invalid({ ...base, layerOptions });
+});
+
+test("5.5 decomposition controls appear only for that model and work in node version 1.1", async () => {
+  const { NodeHelpers } = require("n8n-workflow");
+  const property = node.description.properties.find(
+    (prop) => prop.name === "layerOptions",
+  );
+  for (const [operation, model, expected] of [
+    ["decompose", V55, true],
+    ["decompose", FLASH, false],
+    ["generate", V55, false],
+  ]) {
+    assert.equal(
+      NodeHelpers.displayParameter(
+        { resource: "image", operation, model },
+        property,
+        { typeVersion: 1.1 },
+        node.description,
+      ),
+      expected,
+    );
+  }
+  const ctx = context(
+    {
+      resource: "image",
+      operation: "decompose",
+      model: V55,
+      imageUrls: "https://example.com/a.png",
+      layerOptions: { maxImages: 2, textRecognition: false },
+      options: { size: "auto" },
+    },
+    [{ task_id: "task-55" }],
+    { typeVersion: 1.1 },
+  );
+  await node.execute.call(ctx);
+  assert.deepEqual(ctx.calls[0].body.layer_decomposition_options, {
+    max_images: 2,
+    text_recognition: false,
+  });
+  assert.equal(ctx.calls[0].body.size, "auto");
+});
+
+test("5.5 and Flash decomposition require one input and URL output", async () => {
+  for (const model of [V55, FLASH]) {
+    const base = {
+      operation: "decompose",
+      model,
+      prompt: "",
+      imageUrls: "https://example.com/a.png",
+      size: "auto",
+    };
+    const body = await submitted(base);
+    assert.equal(body.model, model);
+    assert.equal(body.layer_decomposition, true);
+    assert.equal(body.response_format, "url");
+    await invalid({ ...base, responseFormat: "b64_json" }, /URL/i);
+    await invalid(
+      {
+        ...base,
+        imageUrls: "https://example.com/a.png\nhttps://example.com/b.png",
+      },
+      /1 to 1/,
+    );
+  }
+});
+
+test("background rules follow each model without forcing a reference on 5.5", async () => {
+  const transparent = await submitted({
+    model: V55,
+    options: { background: "transparent" },
+  });
+  assert.equal(transparent.background, "transparent");
+  assert.equal("image" in transparent, false);
+  assert.equal("output_format" in transparent, false);
+  assert.equal(
+    (await submitted({ model: V55, options: { background: "auto" } }))
+      .background,
+    "auto",
+  );
+  assert.equal(
+    (await submitted({ model: FLASH, options: { background: "opaque" } }))
+      .background,
+    "opaque",
+  );
+  await invalid(
+    {
+      model: V55,
+      options: { background: "transparent", outputFormat: "jpeg" },
+    },
+    /PNG/i,
+  );
+  await invalid(
+    {
+      model: FLASH,
+      options: { background: "transparent", outputFormat: "png" },
+    },
+    /one|exactly/i,
+  );
+  await invalid(
+    {
+      model: PRO,
+      operation: "edit",
+      imageUrls: "https://example.com/a.png\nhttps://example.com/b.png",
+      options: { background: "opaque" },
+    },
+    /one|exactly/i,
+  );
+});
+
+test("completed task results retain layer OCR metadata, usage and tools", () => {
+  const layers = [
+    {
+      image_url: "https://example.com/layer.png",
+      z_index: 1,
+      bounding_box: { absolute: [1, 2, 3, 4] },
+      text_recognition: { text: "Hello" },
+    },
+  ];
+  const usage = { generated_images: 1 };
+  const tools = [{ type: "web_search" }];
+  const result = taskResult({
+    id: "a",
+    finished_at: 1,
+    response: { success: true, data: layers, usage, tools },
+  });
+  assert.equal(result.successful, true);
+  assert.deepEqual(result.data, layers);
+  assert.deepEqual(result.usage, usage);
+  assert.deepEqual(result.tools, tools);
+});
+
+test("batch lookups reject missing and duplicate IDs rather than silently omit tasks", async () => {
+  for (const items of [[], [{ id: "a" }], [{ id: "a" }, null]]) {
+    const ctx = context(
+      { resource: "task", operation: "getMany", taskIds: "a,b" },
+      [{ items }],
+    );
+    await assert.rejects(node.execute.call(ctx), /not found/i);
+    assert.equal(ctx.calls.length, 1);
+  }
+  const duplicate = context({
+    resource: "task",
+    operation: "getMany",
+    taskIds: "a,a",
+  });
+  await assert.rejects(node.execute.call(duplicate), /duplicate/i);
+  assert.equal(duplicate.calls.length, 0);
+  const reordered = context(
+    { resource: "task", operation: "getMany", taskIds: "a,b" },
+    [{ items: [{ id: "b" }, { id: "a" }] }],
+  );
+  const [out] = await node.execute.call(reordered);
+  assert.deepEqual(
+    out.map((item) => item.json.taskId),
+    ["b", "a"],
+  );
 });

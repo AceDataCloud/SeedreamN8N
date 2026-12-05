@@ -5,7 +5,7 @@ const size: INodeProperties = {
   type: "string",
   default: "2K",
   description:
-    "Pro: 1K/1.5K/2K; Lite: 2K/3K/4K; 4.5: 2K/4K; 4.0: 1K/2K/4K. Exact WIDTHxHEIGHT is supported outside decomposition; decomposition also supports auto.",
+    "5.5, 5.0 Pro and Flash: 1K/1.5K/2K; Lite: 2K/3K/4K; 4.5: 2K/4K; 4.0: 1K/2K/4K. Exact WIDTHxHEIGHT is supported outside decomposition; decomposition also supports auto.",
 };
 
 const responseFormat: INodeProperties = {
@@ -174,6 +174,18 @@ export const properties: INodeProperties[] = [
     },
     options: [
       {
+        name: "Seedream 4.0",
+        value: "doubao-seedream-4-0-250828",
+      },
+      {
+        name: "Seedream 4.5",
+        value: "doubao-seedream-4-5-251128",
+      },
+      {
+        name: "Seedream 5.0 Flash",
+        value: "doubao-seedream-5-0-flash-260915",
+      },
+      {
         name: "Seedream 5.0 Lite",
         value: "doubao-seedream-5-0-lite-260128",
       },
@@ -182,12 +194,8 @@ export const properties: INodeProperties[] = [
         value: "doubao-seedream-5-0-pro-260628",
       },
       {
-        name: "Seedream 4.5",
-        value: "doubao-seedream-4-5-251128",
-      },
-      {
-        name: "Seedream 4.0",
-        value: "doubao-seedream-4-0-250828",
+        name: "Seedream 5.5",
+        value: "doubao-seedream-5-5-261028",
       },
     ],
   },
@@ -204,8 +212,16 @@ export const properties: INodeProperties[] = [
     },
     options: [
       {
+        name: "Seedream 5.0 Flash",
+        value: "doubao-seedream-5-0-flash-260915",
+      },
+      {
         name: "Seedream 5.0 Pro",
         value: "doubao-seedream-5-0-pro-260628",
+      },
+      {
+        name: "Seedream 5.5",
+        value: "doubao-seedream-5-5-261028",
       },
     ],
   },
@@ -225,7 +241,7 @@ export const properties: INodeProperties[] = [
       rows: 3,
     },
     description:
-      "One URL or image data URI per line. Pro editing: up to 10; other models: up to 14; decomposition: exactly one PNG/JPEG.",
+      "One URL or image data URI per line. 5.5, Pro and Flash editing: up to 10; Lite and 4.x: up to 14; decomposition: exactly one PNG/JPEG.",
   },
   {
     ...size,
@@ -253,7 +269,7 @@ export const properties: INodeProperties[] = [
       },
     },
     description:
-      "Whether to generate related images in one request; unavailable on Pro",
+      "Whether to generate related images in one request; available on Lite and 4.x",
   },
   {
     displayName: "Maximum Images",
@@ -306,16 +322,20 @@ export const properties: INodeProperties[] = [
         default: "opaque",
         options: [
           {
-            name: 'Opaque',
+            name: "Auto",
+            value: "auto",
+          },
+          {
+            name: "Opaque",
             value: "opaque",
           },
           {
-            name: 'Transparent',
+            name: "Transparent",
             value: "transparent",
           },
         ],
         description:
-          "Pro editing only. Transparent requires one transparent PNG input and PNG output.",
+          "5.5 supports auto, opaque or transparent output. Pro and Flash support opaque or transparent; transparent requires PNG output and one transparent PNG input for Pro/Flash.",
       },
       {
         displayName: "Callback URL",
@@ -339,7 +359,7 @@ export const properties: INodeProperties[] = [
             value: "png",
           },
         ],
-        description: "Pro and Lite only; decomposition layers are PNG",
+        description: "5.5 and 5.0 models only; decomposition layers are PNG",
       },
       {
         displayName: "Prompt Optimization",
@@ -348,15 +368,15 @@ export const properties: INodeProperties[] = [
         default: "standard",
         options: [
           {
-            name: 'Standard',
+            name: "Standard",
             value: "standard",
           },
           {
-            name: 'Fast',
+            name: "Fast",
             value: "fast",
           },
         ],
-        description: "Lite and 4.5 support standard only",
+        description: "5.5, Flash, Lite and 4.5 support standard only",
       },
       { ...responseFormat, displayOptions: { show: { "@version": [1.1] } } },
       { ...size, displayOptions: { show: { "@version": [1.1] } } },
@@ -374,6 +394,38 @@ export const properties: INodeProperties[] = [
         default: false,
         description:
           "Whether to enable web search; available on Seedream 5.0 Lite only",
+      },
+    ],
+  },
+  {
+    displayName: "Decomposition Options",
+    name: "layerOptions",
+    type: "collection",
+    default: {},
+    displayOptions: {
+      show: {
+        resource: ["image"],
+        operation: ["decompose"],
+        model: ["doubao-seedream-5-5-261028"],
+      },
+    },
+    placeholder: "Add Option",
+    options: [
+      {
+        displayName: "Maximum Output Images",
+        name: "maxImages",
+        type: "number",
+        default: 30,
+        typeOptions: { minValue: 2, maxValue: 100, numberPrecision: 0 },
+        description: "Maximum number of images including the base image",
+      },
+      {
+        displayName: "Recognize Text",
+        name: "textRecognition",
+        type: "boolean",
+        default: false,
+        description:
+          "Whether to include recognized text and styles for supported layers",
       },
     ],
   },

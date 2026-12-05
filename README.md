@@ -37,19 +37,19 @@ In node version 1.1, choose **Options → Add Option** to set **Size** or **Resp
 | -------- | ---------------- | -------------------------------------------- |
 | Image    | Generate         | Single images or a related image set         |
 | Image    | Edit             | One or multiple reference images             |
-| Image    | Decompose Layers | Pro: a base image plus positioned PNG layers |
+| Image    | Decompose Layers | 5.5, Pro or Flash: a base image plus positioned PNG layers |
 | Task     | Get / Get Many   | Query one or up to 50 known task IDs         |
 
-Seedream models: `doubao-seedream-5-0-pro-260628`, `doubao-seedream-5-0-lite-260128`, `doubao-seedream-4-5-251128`, and `doubao-seedream-4-0-250828`. The default is 5.0 Lite at 2K.
+Seedream models: `doubao-seedream-5-5-261028`, `doubao-seedream-5-0-flash-260915`, `doubao-seedream-5-0-pro-260628`, `doubao-seedream-5-0-lite-260128`, `doubao-seedream-4-5-251128`, and `doubao-seedream-4-0-250828`. The default is 5.0 Lite at 2K.
 
-- Pro supports single images, editing with up to 10 references, transparent PNG editing and layer decomposition. It does not support image sets or web search.
+- 5.5, Pro and Flash support single images, editing with up to 10 references and layer decomposition. They do not support image sets or web search.
 - Lite/4.x accept up to 14 references. Image sets accept up to 15 outputs, with reference count plus maximum output count no greater than 15.
-- Pro sizes: 1K/1.5K/2K; Lite: 2K/3K/4K; 4.5: 2K/4K; 4.0: 1K/2K/4K. Exact pixel dimensions are also accepted for generation/editing; the API validates pixel area and aspect ratio.
-- Decomposition requires exactly one PNG/JPEG and Pro; `auto` size is also supported. Layer metadata remains in `data`, including `z_index` and bounding boxes.
-- Transparent editing requires one PNG input with an alpha channel and PNG output. The API validates the actual image.
-- Output format selection is available on Pro/Lite. Web search is Lite-only. Fast prompt optimization is available on Pro/4.0; Lite/4.5 support standard only.
+- 5.5, Pro and Flash sizes: 1K/1.5K/2K; Lite: 2K/3K/4K; 4.5: 2K/4K; 4.0: 1K/2K/4K. Exact pixel dimensions are also accepted for generation/editing; the API validates pixel area and aspect ratio.
+- Decomposition requires exactly one PNG/JPEG; `auto` size is also supported. 5.5 and Flash return URL output for decomposition. 5.5 supports **Decomposition Options** for up to 100 output images including the base and optional text recognition. Layer metadata remains in `data`, including `z_index`, bounding boxes and recognized text when returned.
+- 5.5 supports transparent generation or editing with PNG output; PNG is its default when Output Format is omitted. Pro and Flash transparent editing require one PNG input with an alpha channel and explicit PNG output. The API validates the actual image.
+- Output format selection is available on 5.5 and all 5.0 models. Web search is Lite-only. Fast prompt optimization is available on Pro/4.0; 5.5, Flash, Lite and 4.5 support standard only.
 
-This node uses asynchronous JSON responses and does not expose streaming. HTTP(S) image URLs and supported image data URIs can be supplied, one per line. Typical completed image URLs are in `data[].image_url`; `b64_json` and layer metadata are preserved, and partial image-set errors remain on their output entries. Unfinished previews stay processing; a completed task without an image is reported as failed. Returned task IDs must match the requested IDs.
+This node uses asynchronous JSON responses and does not expose streaming. HTTP(S) image URLs and supported image data URIs can be supplied, one per line. Typical completed image URLs are in `data[].image_url`; `b64_json`, layer metadata, returned `usage` and `tools`, and partial image-set errors are preserved. Unfinished previews stay processing; a completed task without an image is reported as failed. Batch queries require distinct IDs and report an error if any requested task is missing; complete results can arrive in a different order. Check `finished` and `successful` before using results or final usage.
 
 Additional examples: [editing](examples/edit-image.json), [image sets](examples/image-set.json), [layer decomposition](examples/decompose-layers.json).
 
